@@ -1,0 +1,18 @@
+# --- build / toolchain outputs (not source) ---
+build/
+android_app/.gradle/
+android_app/build/
+android_app/app/build/
+android_app/local.properties
+.gradle/
+.tooling/
+tools/
+*.idsig
+*.log
+*.tmp
+*.hprof
+
+# --- internal notes / old screenshot archive ---
+ace.txt
+PAUSE_NOTES.md
+docs/

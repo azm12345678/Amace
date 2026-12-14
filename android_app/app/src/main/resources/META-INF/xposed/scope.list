@@ -1,0 +1,5 @@
+# API 102 default scope: intentionally empty.
+# staticScope=false means the user picks target apps in Vector / LSPosed.
+# Amace does not request android/system/system_server and excludes system apps
+# from the UI by default; Settings is available only when the user turns on
+# "show system apps" in Amace settings.

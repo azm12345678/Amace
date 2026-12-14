@@ -1,0 +1,99 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- SDK levels live in app/build.gradle.kts: AGP 9 rejects <uses-sdk> here. -->
+
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <queries>
+        <package android:name="org.matrix.vector.manager" />
+        <package android:name="org.lsposed.manager" />
+        <package android:name="io.github.lsposed.manager" />
+    </queries>
+
+    <application
+        android:name=".AmaceApp"
+        android:allowBackup="false"
+        android:description="@string/module_description"
+        android:hardwareAccelerated="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Amace">
+
+        <provider
+            android:name="io.github.libxposed.service.XposedProvider"
+            android:authorities="io.am.ace.android.XposedService"
+            android:exported="true" />
+
+        <provider
+            android:name=".ConfigProvider"
+            android:authorities="io.am.ace.android.config"
+            android:exported="true"
+            android:grantUriPermissions="false"
+            android:initOrder="100" />
+
+        <service
+            android:name=".A11yBridgeService"
+            android:exported="true" />
+
+        <service
+            android:name=".AmaceAccessibilityService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <receiver
+            android:name=".A11ySnapshotReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="io.am.ace.android.A11Y_SNAPSHOT" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".RuleReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="io.am.ace.android.RULE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 目标 App 内隐藏/恢复悬浮球 → 通知栏「显示悬浮球」开关 -->
+        <receiver
+            android:name=".BallStateReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="io.am.ace.android.BALL_STATE" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name=".BallActionReceiver"
+            android:exported="false" />
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density|fontScale|navigation"
+            android:exported="true"
+            android:hardwareAccelerated="true"
+            android:label="@string/app_name"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Amace"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
