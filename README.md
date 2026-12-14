@@ -1,78 +1,138 @@
-# Amace
+# Amace Android
 
-**Amace — 布局精简（Layout Simplifier）**：一个基于 libxposed API 102 的 Root/Xposed 模块，用来在第三方 App 里点选控件、隐藏或移除不需要的布局，并保存为规则下次启动自动生效。控制台使用 **Kotlin + Jetpack Compose** 编写。
+**Amace Android** 是一款面向 Android 的布局精简工具（libxposed API 102 模块）：在第三方应用内点选不需要的控件，一键**隐藏**或**移除**，并把规则保存下来，下次打开应用自动生效；同时提供布局查看、调用堆栈、AndroidManifest 声明、调用 Intent、DEX / XML 定位等一整套排查看板。
 
-- 包名：`io.am.ace.android`
-- 版本：`1.1.0`（versionCode 10）
-- 框架：libxposed **API 102**（`minApiVersion=102` / `targetApiVersion=102`）
-- 实测环境：Android 16 / Vector 2.2
-- 仓库：<https://github.com/azm12345678/Amace>
+> 适配 Android 8.0+，需要 root 权限与 libxposed API 102 框架（Vector / LSPosed 等），并在框架中启用 Amace Android 模块、勾选作用域应用。
 
-<p>
-  <img src="screenshots/home.jpg" width="24%" alt="首页" />
-  <img src="screenshots/viewer.jpg" width="24%" alt="布局查看器" />
-  <img src="screenshots/details-manifest.jpg" width="24%" alt="规则详情 · AndroidManifest" />
-  <img src="screenshots/ball.jpg" width="24%" alt="应用内悬浮球" />
-</p>
+<table>
+  <tr>
+    <td><img src="screenshots/home.jpg" width="240" alt="首页" /><br/><sub>首页 · 激活状态与设备信息</sub></td>
+    <td><img src="screenshots/apps.jpg" width="240" alt="应用" /><br/><sub>应用 · 作用域与注入状态</sub></td>
+    <td><img src="screenshots/rules.jpg" width="240" alt="规则" /><br/><sub>规则 · 管理与调用统计</sub></td>
+  </tr>
+  <tr>
+    <td><img src="screenshots/details.jpg" width="240" alt="规则详情" /><br/><sub>规则详情 · AndroidManifest 与调用内容</sub></td>
+    <td><img src="screenshots/settings.jpg" width="240" alt="设置" /><br/><sub>设置 · 功能开关与实验解析</sub></td>
+    <td><img src="screenshots/logs.jpg" width="240" alt="运行日志" /><br/><sub>运行日志 · 注入与命中记录</sub></td>
+  </tr>
+  <tr>
+    <td><img src="screenshots/about.jpg" width="240" alt="关于" /><br/><sub>关于 · 版本与入口</sub></td>
+    <td></td><td></td>
+  </tr>
+</table>
 
-## 功能
+## 应用内悬浮球
 
-- **悬浮球**：作用域 App 内显示白色圆绿 A 悬浮球，可拖动；点按进入布局查看器，长按切换布局精简开关。
-- **布局查看器**：点选页面控件查看布局；极细绿色候选框 + 选中框；黑色半透明面板（约 50% 透明）；面板锚定在悬浮球旁并**跟随球拖动**；内置「‹ 上一个 / 下一个 ›」按屏幕顺序切换相邻布局。
-- **隐藏 / 移除布局**：一键 `View.GONE` 或 `removeView`，可撤销；规则自动套用到当前页面与后续启动（规则在 `super.onResume()` 之前生效，无首帧闪现）。
-- **规则详情**：关联页面、控件、view id、来源、布局 XML、DEX 引用、APK、View 信息、调用堆栈，以及 **AndroidManifest.xml 声明（Activity / Application / 权限）与页面调用 Intent**，全部可复制；支持整条复制、启用开关、删除、按应用分组统计。
-- **悬浮球恢复**：隐藏悬浮球后通知栏出现「Amace 悬浮球已隐藏」+「显示悬浮球」按钮；点击后写回配置并即时恢复（目标 App 内无需重启/切页）。
-- **首页 / 应用 / 设置 / 关于**：激活状态卡、设备与框架信息、作用域应用列表（含加固检测）、实验渲染解析开关（Compose / WebView / Flutter / Surface，默认关闭）、无障碍捕获、运行日志等。
-- **交互**：页面切换滑动/淡入动画、底栏滑块拖动切换、规则卡片展开动画。
+- 在作用域应用内显示一个白色圆底、绿色 **A** 标志的悬浮球，可自由拖动并记住位置，不会与系统返回手势冲突。
+- **点按**悬浮球进入布局查看器；**长按**可一键开启 / 关闭布局精简（关闭后悬浮球保留，规则不再隐藏任何控件）。
+- 悬浮球始终位于最上层：即使应用内弹出 Dialog（弹窗），悬浮球与查看器也会自动移到弹窗窗口之上，不会被弹窗遮挡。
+- 在悬浮球菜单里可以「隐藏悬浮球」，之后可通过通知栏一键恢复。
+- 开启「隐藏底栏文字」后底栏只显示图标；首页 / 应用 / 规则三栏支持点击或**按住滑块左右拖动**切换。
 
-## 实现要点
+## 布局查看器
 
-- **UI**：`compose_ui/*.kt`（Kotlin + Jetpack Compose，磨砂玻璃浅色主题），状态直接调用 Java `Bridge`，无 Flutter / Dart / Rust 运行时。
-- **注入内核**（`app/src/main/java/io/am/ace/android/`，Java）：
-  - 仅常驻 `Activity.onResume` / `onPause` 与 `Dialog.show` / `dismiss` 四个 Hook；规则在 `super.onResume()` 前套用；`Dialog` 出现时把悬浮球/查看器搬到弹窗窗口，避免被弹窗遮挡。
-  - 实验解析引擎仅在首次前台且对应开关打开时才懒加载；默认关闭时零额外 Hook。
-  - 注入进程不输出 logcat；后台线程中性命名；不使用 View tag 标记自身；失败静默。
-  - 目标识别按「特征类存在 / Application 类名 / 签名指纹」判定，包名仅用于 Context。
-- **数据交换**：规则、命中、悬浮球显隐通过目标 App 自己的 `files/` 文件交换（Amace 侧通过 root 读取/写入）；悬浮球显示状态通过 `FileObserver` 实时监听，通知栏「显示悬浮球」立即生效。
-- **体积**：Release 开启 R8 压缩与资源裁剪（`isMinifyEnabled` / `isShrinkResources`），APK 约 0.86 MB。
+- 点按页面任意控件，直接打开「布局查看器」：面板以**黑色 50% 透明**（磨砂半透明）显示，大圆角，不遮挡整屏也能看清下方页面。
+- 面板**从悬浮球位置缩放弹出**；打开后**锚定在悬浮球旁并跟随球移动**——拖动悬浮球，查看器实时跟着走。
+- 页面上的候选控件用**极细绿色线框**标出；选中控件用 2dp 绿线 + 细白角标 + 绿色小标签显示类名或文本，层级清晰又不抢画面。
+- 面板内提供 **「‹ 上一个 / 下一个 ›」** 与位置计数（如 `140 / 175`），按屏幕**从上到下、从左到右**的顺序切换相邻布局，便于逐个比较。
+- 头部显示当前页面类名（如 `com.xxx.MainActivity`），并给出选中控件的类名、view id、坐标与尺寸（如 `com.xxx:id/text_view 1086×314 (65,1218)`）。
+- **结构树**：以树形层级展示 DecorView → 父容器 → 选中控件 → 子控件，点击任意一行即可切换到该控件；支持「调用堆栈」展示从 Activity 到控件的完整 View 层级，每一行带 `#id`。
+- 完整支持页面滚动区域、列表项、弹窗内控件以及大面积容器的点选，并有兜底命中逻辑，不易点不中。
 
-## 构建
+## 隐藏与移除布局
 
-环境：Windows、JDK 17、Android SDK（compileSdk 36 / build-tools 36.1.0）、Gradle 9.5（wrapper 已随 `android_app/` 提供）。
+- 查看器底部提供三个操作：
+  - **布局隐藏**：把选中控件设为 `View.GONE`，布局空间释放，页面自动重排。
+  - **布局移除**：把选中控件从父容器 `removeView`，彻底移除。
+  - **隐藏悬浮球**：隐藏当前应用内的悬浮球，并在通知栏留下恢复入口。
+- 操作后立即生效，无需重启应用；支持「撤销」上一次隐藏。
+- 精简规则在页面 `super.onResume()` 之前套用，首帧绘制前即完成隐藏，不会出现先显示再消失的闪烁。
+- 规则会保存到目标应用本地，下次打开页面或重新启动应用时自动套用；异步内容（RecyclerView 等）会多轮补扫。
+- 规则可按应用、页面（Activity）匹配，并保留 view id、控件类、文本、路径等多重特征，页面改版后仍尽量命中。
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1              # 同步源码 → gradle assembleRelease → 注入 libxposed 元数据 → zipalign → 签名
-powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Install     # 构建后 adb install -r
-powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -SkipSetup   # 跳过源码同步
-```
+## 规则与详情（合并页）
 
-> `build.ps1` / `setup_host.ps1` 中的 JDK、SDK、adb 路径是作者本机路径（`D:\RuanJian\...`），换机器请按实际修改；版本号（versionName / versionCode）在两处脚本中同步固定。
+- 底栏「规则」即规则管理 + 调用统计 + 布局详情三合一：
+  - 顶部统计：全部规则数、累计命中次数、有调用的规则数。
+  - 按应用分组，每个应用显示图标、包名、规则数与规则列表。
+  - 每条规则卡片显示：标题（view id / 文本 / 控件类）、启用 / 停用状态、隐藏 / 移除模式、调用次数、最近命中时间、最近页面。
+  - 卡片操作：**启用开关**、**复制整条规则**、**删除**、**展开 / 收起详情**。
+- 展开详情包含（每项均可复制）：
+  - 关联页面（Activity 全类名）、控件类、view id、来源（VIEW / COMPOSE·A11Y）。
+  - **AndroidManifest.xml**：当前页面所属 Activity 的声明详情——`<manifest>` 包名 / 版本 / minSdk / targetSdk、`<uses-permission>` 列表（智能省略过长列表）、`<application>` 名称 / 标签 / 主题 / allowBackup / debuggable、`<activity>` 的 exported / enabled / launchMode / process / taskAffinity / permission / theme / screenOrientation / configChanges / softInputMode / parentActivityName / noHistory / finishOnTaskLaunch / excludeFromRecents 等。
+  - **调用内容**：启动该页面的 Intent——Component、Action、Categories、Data、Type、Flags（解析为可读名称）、Extras（最多 12 项）。
+  - **布局 id / XML 布局**：控件 id 及对应布局文件列表。
+  - **dex 调用**：控件类与 Activity 所在的 dex 文件（如 `classes26.dex → com.xxx.MainActivity`）。
+  - **APK**：所属 base.apk。
+  - **View 查看**：class、bounds、width / height（px 与 dp）、padding、margin、clickable、visible、desc 等。
+  - **调用堆栈**：从 Activity 到选中控件的完整层级，带 `#id`，编号展示。
+- 页面内容均来自真实运行环境（PackageManager + 运行时 Intent + 目标 APK 扫描），不是静态猜测；规则首次保存时采集，之后随规则保留。
 
-## 目录结构
+## 悬浮球恢复（通知栏开关）
 
-```
-app/src/main/java/       Java 注入内核：模块入口、Hook、Bridge、规则引擎、捕获层、Manifest 解析、解析引擎
-compose_ui/              Kotlin + Jetpack Compose 控制台源码（主题 / 组件 / 页面 / ViewModel）
-android_app/             纯 Android Gradle 工程（Kotlin + Compose + Java），由 setup_host.ps1 同步
-app/src/main/res/        图标、主题、无障碍配置等资源
-app/src/main/resources/META-INF/xposed/  libxposed 模块元数据
-libs/                    libxposed API 102 / service 编译期依赖
-signing/                 调试签名（用于 adb install -r 覆盖安装）
-screenshots/             README 截图
-build.ps1 / setup_host.ps1  构建与同步脚本
-```
+- 在目标应用内选择「隐藏悬浮球」后，该应用悬浮球立即消失，同时通知栏出现常驻通知「**Amace 悬浮球已隐藏**」。
+- 通知上的「**显示悬浮球**」按钮会把 `show=true` 写回配置并同步到所有作用域应用，同时撤掉通知；**目标应用无需重启、无需切换页面**，悬浮球会立即重新出现（目标进程实时监听悬浮球状态文件）。
+- 设置页的「显示悬浮球」开关与通知栏按钮等效，可全局恢复 / 隐藏悬浮球。
+- 通知栏按钮不打开任何页面，可在任意界面（包括状态栏下拉时）直接操作。
 
-## 说明
+## 首页
 
-- 本项目仅用于自有设备与合法用途（如精简自己设备上的 App 界面）；请勿用于绕过付费、安全限制或攻击他人设备。
-- 布局精简会修改第三方应用行为，可能导致闪退或功能缺失；请自行评估风险。
-- 目标应用若使用自绘/Flutter/WebView/Compose 渲染，需在设置里打开对应实验解析开关（默认关闭）。
-- 部分 App 可能检测 Hook 或 Root 环境；本项目已尽量缩小 Hook 面并隐藏常见痕迹，但不能保证对任意检测完全不可见。
+- 品牌区 + 应用图标；右上角刷新、设置、关于三个圆形按钮。
+- **激活状态大卡片**：绿色渐变卡片，显示「已激活 / 未激活 / 异常」、运行中标签、当前框架与 API 版本。
+- 三格指标：作用域应用数、已注入应用数、框架 API 版本。
+- 快捷操作：「立即生效」（重启作用域应用使新配置立即生效）、「重启 SystemUI」。
+- Root 状态感知：未授权 / 被拒绝时显示「**授权 ROOT** / **重新授权 ROOT**」按钮，点击后触发 root 管理器授权弹窗；授权成功后自动恢复状态；检测到权限被撤销会标记异常并给出原因。
+- 异常原因逐条列出（框架未连接、模块未启用、作用域为空、Root 未授权、框架缓存回退等），并给出对应处理提示。
+- 设备与框架卡片：系统版本、内核、手机型号、处理器（SoC + 核心数）、手机指纹、安全补丁、架构、SELinux 状态、软件版本、框架 API、使用框架、UI 构成。
 
-## License
+## 应用页
 
-[Apache License 2.0](LICENSE) © 2026 azm12345678（见 [NOTICE](NOTICE)）。
+- 只显示框架作用域内的应用，可切换显示系统应用。
+- 顶部统计：显示应用数、已注入数、待启动数。
+- 每张应用卡片展示：真实应用图标、应用名、包名、版本、软件大小、加固状态（识别常见加固壳）、UID、目标 SDK、最低 SDK、安装时间、注入状态（已注入 / 待启动）与规则数量。
+- 支持「打开应用」：一键拉起目标应用并让注入生效；悬浮球隐藏时同时恢复显示。
 
-选择 Apache-2.0 的原因：它宽松、允许商用与修改，并带专利授权与署名要求；同时**不要求后续新增功能必须开源**，便于项目采用「开放核心（open-core）」模式——当前版本完整开源，后续部分核心功能可能以闭源或单独授权的方式提供。
+## 设置
 
-> 说明：当前仓库中的全部源码均以 Apache-2.0 授权；如果你基于本项目二次开发并再分发，请保留 LICENSE / NOTICE 与版权声明。若你希望强制衍生作品也保持开源，应改用 GPL-3.0 / AGPL-3.0，但这与"后续部分核心功能不公开"的目标冲突（除非你保留全部版权），因此本项目选用 Apache-2.0。
+- **Amace 模块**总开关：关闭后不隐藏 / 移除任何布局（悬浮球保留）。
+- **功能模块**：前台记录（记录注入进程与 Activity，供日志查看）。
+- **应用显示**：显示系统应用、隐藏底栏文字、显示悬浮球。
+- **实验渲染框架解析**（默认关闭，附风险提示）：
+  - 解析 Compose 语义节点：捕获 `AndroidComposeView` 内部语义控件（仅语义标记元素可捕获，整块隐藏）。
+  - 解析 WebView DOM 节点：注入 JS 抓取网页元素（受网页安全策略限制，部分页面无效）。
+  - 解析 Flutter 语义节点：需开启系统无障碍权限，无法单独隐藏 Flutter 内部控件时降级整块隐藏。
+  - 识别 Surface 画布容器：识别自研渲染画布，仅支持整块隐藏。
+- **捕获能力**：无障碍服务状态与一键「去开启」，开启后可捕获 Compose / WebView / Flutter 等自绘页面。
+- **免重启操作**：立即生效、重启 SystemUI。
+- **诊断**：运行日志（行数统计）、关于 Amace Android。
+- 所有开关即时写入，无需重启应用；切换后状态在页面重新进入或刷新时立即反映。
+
+## 运行日志
+
+- 结构化、分级（TRACE / DEBUG / INFO / WARN / ERROR / FATAL）的注入日志：框架加载、模块安装、规则命中 / 隐藏、解析引擎启停、异常等。
+- 按时间倒序展示，每条包含时间、级别、来源（如 `Rule` / `Layout` / `ParserManager` / `A11y`）与详情，带应用 / 页面上下文。
+- 支持刷新与一键清空；日志异步写入，不阻塞目标应用主线程；同一消息自动节流，避免刷屏。
+
+## 关于
+
+- 版本信息（版本号、包名、Xposed API、框架、作用域数量、UI 构成）。
+- GitHub、Telegram、QQ 群入口与群号；仅供自有设备合规使用提示。
+
+## 视觉与交互
+
+- **浅色磨砂玻璃**主题：薄荷绿主色（`#07C160`）+ 白色磨砂卡片 + 淡薄荷 / 淡蓝灰渐变背景，状态栏深色图标。
+- 首页 / 应用 / 规则三栏底栏：悬浮胶囊 + 绿色滑块；支持点击或拖动切换，切换带横向滑动 + 淡入淡出过渡。
+- 设置 / 日志 / 关于为覆盖页：自下而上滑入、返回时下滑退出，底栏同步平滑收起 / 出现。
+- 规则卡片展开 / 收起带高度过渡动画；按钮有按下反馈与加载态；提示浮层居中显示操作结果。
+- 底部导航第二个页签为四宫格（应用）、第三个为滑杆（规则）、第一个为房子（首页），轮廓清晰可辨。
+
+## 稳定性设计
+
+- 规则应用、悬浮球、查看器与弹窗层级均做异常隔离，单次失败不影响页面正常使用。
+- 支持页面重建、Activity 切换、配置变化、弹窗显示 / 关闭、异步列表刷新等场景。
+- 悬浮球与查看器位置实时夹紧在屏幕可视范围内，不会跑出屏幕。
+- 悬浮球隐藏 / 恢复、规则读取 / 写回、通知栏开关之间状态保持一致。
+
+---
+
+**Amace Android** · 1.1.0

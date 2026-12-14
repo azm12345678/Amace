@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Amace</string>
-    <string name="module_description">Amace · API 102 现代 Xposed 控制台。Jetpack Compose 磨砂玻璃 UI。</string>
+    <string name="app_name">Amace Android</string>
+    <string name="module_description">Amace Android · API 102 现代 Xposed 控制台。Jetpack Compose 磨砂玻璃 UI。</string>
     <string name="module_author">Amace</string>
     <string name="accessibility_desc">Amace 布局助手：只读取当前界面的控件结构，用于在捕获面板里逐个选择并隐藏布局，不会收集或上传任何内容。</string>
 </resources>

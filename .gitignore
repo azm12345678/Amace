@@ -1,4 +1,4 @@
-# --- build / toolchain outputs (not source) ---
+﻿# --- build / toolchain outputs (not source) ---
 build/
 android_app/.gradle/
 android_app/build/
@@ -16,3 +16,7 @@ tools/
 ace.txt
 PAUSE_NOTES.md
 docs/
+
+# --- local signing secrets (never commit) ---
+signing/*.jks
+signing/signing.properties

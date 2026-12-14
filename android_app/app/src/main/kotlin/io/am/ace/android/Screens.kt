@@ -317,7 +317,7 @@ private fun HeroCard(vm: AmaceVm) {
     val issues = ArrayList<String>()
     if (noRoot && vm.ready) {
         issues.add(
-            if (snap.rootRevoked) "Root 权限已被撤销或被拒绝：强停应用、规则写回、重启 SystemUI 不可用，请点下方「授权 ROOT」重新授权"
+            if (snap.rootRevoked) "Root 权限已被撤销或被拒绝：强停应用、规则写回、重启 SystemUI 不可用，请点下方「重新授权 ROOT」并在 root 管理器中允许"
             else "Root 未授权：强停应用、规则写回、重启 SystemUI 不可用，可点下方「授权 ROOT」开启"
         )
     }
@@ -405,10 +405,11 @@ private fun HeroCard(vm: AmaceVm) {
                 filled = false, onClick = { vm.runAction("restart_systemui") },
             )
         }
-        if (noRoot && !rootRevoked) {
+        if (noRoot) {
             Spacer(Modifier.height(10.dp))
             AmaceButton(
-                "授权 ROOT", modifier = Modifier.fillMaxWidth(), icon = Icons.Filled.Lock,
+                if (rootRevoked) "重新授权 ROOT" else "授权 ROOT",
+                modifier = Modifier.fillMaxWidth(), icon = Icons.Filled.Lock,
                 filled = false, busy = vm.busy, onClick = { vm.runAction("root_check") },
             )
         }
@@ -1107,7 +1108,7 @@ private fun AboutScreen(vm: AmaceVm, onBack: () -> Unit) {
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { ScreenHeader("关于", "Amace · 布局精简", onBack = onBack) }
+        item { ScreenHeader("关于", "Amace Android · 布局精简", onBack = onBack) }
         item {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
@@ -1119,7 +1120,7 @@ private fun AboutScreen(vm: AmaceVm, onBack: () -> Unit) {
                     contentAlignment = Alignment.Center,
                 ) { Text("A", style = bold(42f).copy(color = Color.White)) }
                 Spacer(Modifier.height(12.dp))
-                Text("Amace", style = bold(26f))
+                Text("Amace Android", style = bold(26f))
                 Text("v${snap.version} · API ${snap.apiTarget}", style = mono(9f, C.textFaint))
             }
         }

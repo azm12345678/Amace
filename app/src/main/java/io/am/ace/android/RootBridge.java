@@ -81,50 +81,70 @@ public final class RootBridge {
      * the user explicitly taps the grant button.
      */
     public static boolean refreshGranted() {
-        if (!Boolean.TRUE.equals(granted)) return isGranted();
-        if (grantedProbeFailed) return false;
         long now = System.currentTimeMillis();
-        if (now - grantedCheckedAt < 30_000L) return true;
+        boolean cachedTrue = Boolean.TRUE.equals(granted);
+        // 已授权：每 30s 实测一次，撤销后会翻回未授权。
+        if (cachedTrue) {
+            if (!grantedProbeFailed && now - grantedCheckedAt < 30_000L) return true;
+        } else {
+            // 探测被拒绝后不再自动弹 root 授权框，等用户点「授权 ROOT / 重新授权」。
+            if (grantedProbeFailed) return false;
+            // 未授权或从未探测：首次自动探测一次（会触发 root 管理器的授权弹窗）；
+            // 短暂失败则 10s 后再试。
+            if (now - grantedCheckedAt < 10_000L) return false;
+        }
         grantedCheckedAt = now;
+        String out = null;
         try {
-            String out = exec("id");
-            boolean ok = out != null && out.contains("uid=0") && !out.startsWith("__");
-            if (!ok) {
-                granted = Boolean.FALSE;
-                grantedProbeFailed = true;
-                try {
-                    if (prefs != null) {
-                        prefs.edit().putBoolean("granted", false)
-                                .putBoolean("ever_granted", true).commit();
-                    }
-                } catch (Throwable ignored) {
-                }
-                return false;
+            out = exec("id");
+        } catch (Throwable ignored) {
+        }
+        boolean ok = out != null && out.contains("uid=0") && !out.startsWith("__");
+        granted = ok;
+        try {
+            if (prefs != null) {
+                prefs.edit().putBoolean("granted", ok)
+                        .putBoolean("ever_granted", prefs.getBoolean("ever_granted", false) || ok)
+                        .commit();
             }
         } catch (Throwable ignored) {
-            // Transient failure (timeout etc.) -> keep the previous answer.
         }
-        return true;
+        if (ok) {
+            grantedProbeFailed = false;
+            cachedFramework = null;
+            cachedAt = 0L;
+        } else {
+            // 只有 su 真实存在时才算“被拒绝”，避免无 root 设备进入异常态。
+            grantedProbeFailed = isAvailable();
+        }
+        return ok;
     }
 
     /** Run one su call; the root manager may show its normal grant prompt. */
     public static boolean checkRoot() {
-        if (isGranted()) return true;
-        String out = exec("id");
-        boolean ok = out.contains("uid=0");
+        // 用户显式点击「授权 ROOT / 重新授权」：无论缓存状态如何都实测一次。
+        grantedCheckedAt = System.currentTimeMillis();
+        String out = null;
+        try {
+            out = exec("id");
+        } catch (Throwable ignored) {
+        }
+        boolean ok = out != null && out.contains("uid=0");
         granted = ok;
         grantedProbeFailed = false;
-        grantedCheckedAt = System.currentTimeMillis();
+        try {
+            if (prefs != null) {
+                prefs.edit().putBoolean("granted", ok)
+                        .putBoolean("ever_granted", prefs.getBoolean("ever_granted", false) || ok)
+                        .commit();
+            }
+        } catch (Throwable ignored) {
+        }
         if (ok) {
             cachedFramework = null;
             cachedAt = 0L;
-            try {
-                if (prefs != null) {
-                    prefs.edit().putBoolean("granted", true)
-                            .putBoolean("ever_granted", true).commit();
-                }
-            } catch (Throwable ignored) {
-            }
+            moduleStateCache = null;
+            moduleStateAt = 0L;
         }
         return ok;
     }

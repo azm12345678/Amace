@@ -1080,9 +1080,20 @@ public final class Bridge {
                     out.put("ok", true);
                 }
             } else if ("restart_scope".equals(op)) {
+                // 未授权时先触发一次 root 授权（弹窗），避免直接返回“0 个应用已重启”。
+                if (!RootBridge.isGranted()) RootBridge.checkRoot();
                 out = RootBridge.restartScope(context);
+                if (!RootBridge.isGranted()) {
+                    out.put("ok", false);
+                    out.put("message", "需要 Root 授权：请点「授权 ROOT」并在 root 管理器中允许");
+                }
             } else if ("restart_systemui".equals(op)) {
+                if (!RootBridge.isGranted()) RootBridge.checkRoot();
                 out = RootBridge.restartSystemUi();
+                if (!RootBridge.isGranted()) {
+                    out.put("ok", false);
+                    out.put("message", "需要 Root 授权：请点「授权 ROOT」并在 root 管理器中允许");
+                }
             } else if ("open_app".equals(op) || "start_capture".equals(op)) {
                 String pkg = AppQuery.normalize(arg);
                 RuleStore.setControl(context, pkg, true);

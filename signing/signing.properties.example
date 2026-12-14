@@ -1,0 +1,6 @@
+# Copy to signing/signing.properties and fill in your own keystore.
+# The file signing/signing.properties is git-ignored.
+storeFile=signing/release.jks
+storePassword=CHANGE_ME
+keyAlias=CHANGE_ME
+keyPassword=CHANGE_ME

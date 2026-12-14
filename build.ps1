@@ -20,7 +20,24 @@ $ApkSigner = Join-Path $BuildTools.FullName "apksigner.bat"
 $Adb = Join-Path $Sdk "platform-tools\adb.exe"
 $Project = Join-Path $Root "android_app"
 $OutApk = Join-Path $Root "amace-v1.1.0.apk"
+# --- Signing: signing\signing.properties (local, git-ignored) overrides the debug key ---
 $KeyStore = Join-Path $Root "signing\debug.keystore"
+$StorePass = "android"
+$KeyAlias = "androiddebugkey"
+$KeyPass = "android"
+$SigningProps = Join-Path $Root "signing\signing.properties"
+if (Test-Path $SigningProps) {
+    $props = @{}
+    Get-Content $SigningProps -Encoding UTF8 | ForEach-Object {
+        if ($_ -match '^\s*([^#=]+?)\s*=\s*(.*?)\s*$') { $props[$Matches[1]] = $Matches[2] }
+    }
+    if ($props.ContainsKey("storeFile")) {
+        $KeyStore = if ([System.IO.Path]::IsPathRooted($props["storeFile"])) { $props["storeFile"] } else { Join-Path $Root $props["storeFile"] }
+    }
+    if ($props.ContainsKey("storePassword")) { $StorePass = $props["storePassword"] }
+    if ($props.ContainsKey("keyAlias")) { $KeyAlias = $props["keyAlias"] }
+    if ($props.ContainsKey("keyPassword")) { $KeyPass = $props["keyPassword"] }
+}
 
 function Step($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 
@@ -80,14 +97,16 @@ try {
 }
 
 Step "zipalign + sign"
+Write-Host "keystore: $KeyStore (alias: $KeyAlias)" -ForegroundColor DarkGray
 if (Test-Path $aligned) { Remove-Item $aligned -Force }
 & $ZipAlign -f -p 4 $unsigned $aligned
 if ($LASTEXITCODE -ne 0) { throw "zipalign failed" }
 if (Test-Path $OutApk) { Remove-Item $OutApk -Force }
-& $ApkSigner sign --ks $KeyStore --ks-pass pass:android --key-pass pass:android `
-    --ks-key-alias androiddebugkey --out $OutApk $aligned
+& $ApkSigner sign --ks $KeyStore --ks-pass "pass:$StorePass" --key-pass "pass:$KeyPass" `
+    --ks-key-alias $KeyAlias --out $OutApk $aligned
 if ($LASTEXITCODE -ne 0) { throw "apksigner failed" }
 & $ApkSigner verify --verbose $OutApk | Select-Object -First 5
+& $ApkSigner verify --print-certs $OutApk 2>&1 | Select-String -Pattern 'SHA-256|Signer #1 certificate DN' | ForEach-Object { $_.Line.Trim() }
 
 Step "Result"
 $size = [math]::Round((Get-Item $OutApk).Length / 1MB, 2)
